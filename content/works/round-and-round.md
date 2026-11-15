@@ -4,7 +4,7 @@ description: "跑道上的人一届届离开，墙角的猫又翻了个身。一
 date: 2026-11-15T00:00:00+08:00
 slug: "round-and-round"
 layout: "round-and-round"
-draft: true
+draft: false
 workNumber: "W-013"
 workType: "动画 MV"
 workYear: "2026"
