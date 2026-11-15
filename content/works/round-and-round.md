@@ -9,5 +9,5 @@ workNumber: "W-013"
 workType: "动画 MV"
 workYear: "2026"
 cover: "/works/round-and-round/cover.webp"
-coverAlt: "白底灰黑狸花猫睡在体育建筑的白墙边，地面是蓝色的"
+coverAlt: "水粉画：一只灰白花猫蜷睡在田径场墙角，夕光斜照米色墙面，墙上写着片名一圈又一圈"
 ---
