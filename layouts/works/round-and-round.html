@@ -1,0 +1,61 @@
+{{ define "main" }}
+{{ $app := "static/works/round-and-round/app/" }}
+{{ $files := slice "index.html" "style.css" "film.js" "v7/scenes.js" "v7/figure.js" "cycle/core.js" "cycle/design.js" "cycle/paper.js" "lyrics.json" "film-preview.html" }}
+{{ $all := "" }}
+{{ range $files }}{{ $all = printf "%s%s" $all (readFile (printf "%s%s" $app .)) }}{{ end }}
+{{ $version := md5 $all }}
+<main class="main world-work" id="main" aria-label="水粉动画 MV《一圈又一圈》">
+    <iframe
+        class="world-work-frame"
+        src="{{ "/works/round-and-round/app/film-preview.html" | relURL }}?v={{ $version }}"
+        title="一圈又一圈：药大田径场的猫"
+        allow="fullscreen; autoplay"
+        allowfullscreen
+    ></iframe>
+    <p class="world-work-note">完整原曲 3:06 · 含片尾彩蛋约 3:11。横过手机或全屏观看。</p>
+</main>
+<style>
+    .world-work {
+        width: 100%;
+        max-width: none;
+        margin: 0 !important;
+        padding: 58px 0 0 !important;
+    }
+    .world-work-frame {
+        display: block;
+        width: 100%;
+        /* Never taller than the 16:9 picture, so a phone held upright gets no black bands. */
+        height: min(calc(100svh - 58px), 56.25vw);
+        border: 0;
+        background: #1b1a18;
+    }
+    /* iPhone has no element full screen: the frame covers the page instead. */
+    .world-work-frame.is-immersive {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        height: 100svh;
+    }
+    .world-work-note {
+        margin: 14px 16px 0;
+        color: var(--color-contrast-medium, #777);
+        font-size: 14px;
+        text-align: center;
+    }
+    @media (min-aspect-ratio: 4/3) {
+        .world-work-note { display: none; }
+    }
+    .world-work ~ .footer,
+    .world-work ~ #back-to-top {
+        display: none;
+    }
+</style>
+<script>
+    addEventListener("message", (event) => {
+        const frame = document.querySelector(".world-work-frame");
+        if (event.source !== frame.contentWindow || event.data?.type !== "round-and-round:immersive") return;
+        frame.classList.toggle("is-immersive", !!event.data.on);
+        document.documentElement.style.overflow = event.data.on ? "hidden" : "";
+    });
+</script>
+{{ end }}
