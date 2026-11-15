@@ -1,5 +1,6 @@
 // The song is the clock; scene drawing lives in cycle/verses.js.
-const SONG=186.558435,DURATION=190.558435;
+// The LRC starts sit three beats (60/96.8 s each) ahead of the sung lines; the picture follows the voice.
+const LAG=3*60/96.8,SONG=186.558435,DURATION=190.558435+LAG;
 const canvas=document.querySelector('#screen'),c=canvas.getContext('2d');
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const status=document.querySelector('#status');
@@ -8,7 +9,7 @@ const {prepare,draw,shots}=await import('./v7/scenes.js?v='+version);
 const lyrics=await fetch('lyrics.json?v='+version).then(r=>r.json());
 await Promise.all([document.fonts.load('40px Film'),document.fonts.load('40px VerseHand')]);
 await prepare(c,version);
-export function frame(T,subtitles=true){return draw(clamp(T,0,DURATION-.001),lyrics,subtitles)}
+export function frame(T,subtitles=true){return draw(clamp(T,0,DURATION-.001)-LAG,lyrics,subtitles)}
 window.mvCapture={frame,duration:DURATION,songDuration:SONG,fps:24,shots};
 status.hidden=true;
 if(new URLSearchParams(location.search).has('capture')){document.querySelector('#start').hidden=true;document.querySelector('.bar').hidden=true;frame(0);document.documentElement.dataset.ready='1'}else startPlayer();

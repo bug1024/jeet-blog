@@ -14,7 +14,7 @@ const frac = (x) => x - Math.floor(x);
 const GAITS = {
     run: { cycle: 1, stance: 0.32, td: 62, liftH: 40, hip: 249, bob: 9, low: 0.3, lean: 0.2, sway: 0.03, arm: 0.72, elbow: 1.5, elbowFwd: 0.4,
         swing: [[0.32, -112, 150], [0.62, 18, 132], [0.86, 92, 52]], rotSwing: [0.65, 0.35, -0.12] },
-    walk: { cycle: 2, stance: 0.6, td: 100, liftH: 42, hip: 245, bob: 5, low: 0, lean: 0.05, sway: 0.012, arm: 0.3, elbow: 0.18, elbowFwd: 0.3,
+    walk: { cycle: 2, stance: 0.62, td: 92, liftH: 36, hip: 236, bob: 9, low: 0, lean: 0.06, sway: 0.02, arm: 0.34, elbow: 0.28, elbowFwd: 0.35,
         swing: [[0.3, -45, 78], [0.65, 45, 62], [0.9, 106, 26]], rotSwing: [0.35, 0.05, -0.25] },
 };
 

@@ -3,7 +3,7 @@
 // The lane line is the hinge between the two places. Every frame is a pure function of song time.
 import { clamp, lerp, range, mix, noise, rng } from '../cycle/core.js';
 import { makeTextures, finish, piece } from '../cycle/paper.js';
-import { gaitPose, standPose, kneelPose, blendPose, drawFigure, beatAt, BEAT } from './figure.js';
+import { gaitPose, standPose, kneelPose, blendPose, drawFigure, beatAt, BEAT, BEAT0 } from './figure.js';
 
 export const SONG_END = 186.558435, FILM_END = 190.558435, FPS = 24;
 const W = 1920, H = 1080;
@@ -26,7 +26,7 @@ export const shots = [
     { from: SONG_END, to: FILM_END, name: 'real-cat' },
 ];
 
-let c, IMG = {}, SPR = {}, sh, shc, tmp, tmpc, photo, lay;
+let c, IMG = {}, SPR = {}, sh, shc, tmp, tmpc, photo, lay, penA, penB;
 const load = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 const canvas = (w = W, h = H) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
 
@@ -58,7 +58,7 @@ export async function prepare(ctx, version = 'v7') {
     names.forEach((n, i) => (IMG[n] = imgs[i]));
     photo = await load(`art/real-cat.jpg?v=${version}`);
     for (const n of ['belly', 'mid', 'sleep', 'squint', 'peek', 'stretch']) SPR[n] = cutCat(IMG[n], IMG.lit);
-    sh = canvas(); shc = sh.getContext('2d'); tmp = canvas(); tmpc = tmp.getContext('2d'); lay = canvas().getContext('2d');
+    sh = canvas(); shc = sh.getContext('2d'); tmp = canvas(); tmpc = tmp.getContext('2d'); lay = canvas().getContext('2d'); penA = canvas().getContext('2d'); penB = canvas().getContext('2d');
 }
 
 // ---------- Camera ----------
@@ -90,19 +90,33 @@ function drawSprite(name, alpha, T) {
 
 // Shadow layer: figures are drawn opaque one by one, then the whole layer is blurred and multiplied.
 function shadowBegin() { shc.setTransform(1, 0, 0, 1, 0, 0); shc.clearRect(0, 0, W, H); }
-function shadowFigure(pose, x, { alpha = 1, scale = 1.15, flip = 1, look: lk = {}, y = null, skew = -0.42, mirror = 0 } = {}) {
+function shadowFigure(pose, x, { alpha = 1, scale = 1.15, flip = 1, look: lk = {}, y = null, skew = -0.6, mirror = 0 } = {}) {
     tmpc.setTransform(1, 0, 0, 1, 0, 0); tmpc.clearRect(0, 0, W, H); setCam(tmpc);
     tmpc.translate(x, y ?? GY(x)); tmpc.transform(1, 0, skew, 1, 0, 0); tmpc.scale(scale * flip, scale * (mirror ? -0.8 : 1));
     const col = '#000';
     drawFigure(tmpc, pose, { shirt: col, pants: col, skin: col, hair: col, shoe: col, sole: col, bag: lk.bag ? col : null, hairStyle: lk.hairStyle || 0 });
-    shc.setTransform(1, 0, 0, 1, 0, 0); shc.globalAlpha = alpha; shc.drawImage(tmp, 0, 0); shc.globalAlpha = 1;
+    // Real shadows read heavier than the limbs that cast them: spread the silhouette a little.
+    shc.setTransform(1, 0, 0, 1, 0, 0); shc.globalAlpha = alpha;
+    for (const [dx, dy] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) shc.drawImage(tmp, dx, dy);
+    shc.globalAlpha = 1;
 }
 function shadowPaint(fn, alpha = 1) { setCam(shc); shc.globalAlpha = alpha; shc.fillStyle = '#000'; shc.strokeStyle = '#000'; fn(shc); shc.globalAlpha = 1; shc.setTransform(1, 0, 0, 1, 0, 0); }
-function shadowEnd(strength, blur = 7) {
+function shadowEnd(strength, blur = 7, ground = null) {
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     // Turn the black coverage into a cool, translucent shadow tone, then multiply.
     shc.globalCompositeOperation = 'source-in'; shc.fillStyle = PAL.shadow; shc.fillRect(0, 0, W, H); shc.globalCompositeOperation = 'source-over';
-    c.filter = `blur(${blur}px)`; c.globalCompositeOperation = 'multiply'; c.globalAlpha = strength; c.drawImage(sh, 0, 0);
+    if (ground == null) { c.filter = `blur(${blur}px)`; c.globalCompositeOperation = 'multiply'; c.globalAlpha = strength; c.drawImage(sh, 0, 0); c.restore(); return; }
+    // Penumbra: crisp where the feet touch the ground, softer the farther the shadow falls from it.
+    const top = ground - 520 * CAM.z, mask = (g, keepTop) => {
+        const gr = g.createLinearGradient(0, top, 0, ground);
+        gr.addColorStop(0, keepTop ? '#000' : 'rgba(0,0,0,0)'); gr.addColorStop(1, keepTop ? 'rgba(0,0,0,0)' : '#000');
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    };
+    for (const [g, b, keepTop] of [[penA, blur * 2.2, true], [penB, blur * 0.45, false]]) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.filter = `blur(${b}px)`; g.drawImage(sh, 0, 0); g.filter = 'none'; mask(g, keepTop);
+    }
+    penA.globalCompositeOperation = 'lighter'; penA.drawImage(penB.canvas, 0, 0); penA.globalCompositeOperation = 'source-over';
+    c.globalCompositeOperation = 'multiply'; c.globalAlpha = strength; c.drawImage(penA.canvas, 0, 0);
     c.restore();
 }
 
@@ -176,7 +190,7 @@ function corner(T, { light = 1, cam = look(960, 540, 1), people = null, tree = n
     shadowBegin();
     if (tree) shadowPaint((g) => treeShadow(g, T, tree[0], tree[1], tree[2] || 1), tree[3] ?? 1);
     if (people) people();
-    setCam(c); shadowEnd(0.18 + 0.27 * light, 9);
+    setCam(c); shadowEnd(0.18 + 0.27 * light, 8, CAM.sy + (GY(960) - CAM.fy) * CAM.z);
     setCam(c);
     if (extras) extras();
     grades.forEach(([k, a]) => grade(k, a));
@@ -200,9 +214,33 @@ function runnerShadow(T, t0, { dir = 1, look: lk = {}, alpha = 1, v = RUNV, swee
         shadowFigure(runAt(t, tRef, 0, v), x, { alpha: alpha * 0.34, flip: dir, look: lk, scale: 1.25, skew: -0.75 });
     }
 }
-function walkerShadow(T, t0, t1, x0, dir, { look: lk = {}, alpha = 1, rate = 1, v = WALK } = {}) {
-    if (T < t0 || T > t1) return;
-    shadowFigure(walkAt(t0 + (T - t0) * rate, t0, 0, v), x0, { alpha, flip: dir, look: lk });
+// A walker is never seen walking: on each beat the shadow is simply somewhere new, a stride further on,
+// and the places it has just been stay on the wall a moment, fading — a chain of afterimages.
+const strideCache = [];
+function stridePose(k) {
+    const i = ((k % 2) + 2) % 2;
+    if (!strideCache[i]) {
+        const p = walkAt(i ? BEAT : 0, 0, 0), dx = p.hip[0];
+        p.hip[0] -= dx; p.legs.forEach((l) => (l.ankle[0] -= dx));
+        strideCache[i] = p;
+    }
+    return strideCache[i];
+}
+const STRIDE = 300;
+function ghostSteps(T, t0, t1, x0, dir, { alpha = 1, rate = 1, life = 0.9, endFade = life, pose = null, ...o } = {}) {
+    const k0 = Math.ceil((t0 - BEAT0) / BEAT), k1 = Math.floor((Math.min(t1, T) - BEAT0) / BEAT);
+    for (let k = Math.max(k0, k1 - 6); k <= k1; k++) {
+        const tk = beatAt(k), next = k < Math.floor((t1 - BEAT0) / BEAT) ? beatAt(k + 1) : t1;
+        // The present shadow is solid; once it has moved on, it lingers and fades.
+        const a = T < next ? ss((T - tk) / 0.07) : 0.55 * Math.exp(-(T - next) / (k === k1 && T >= t1 ? endFade : life));
+        if (a < 0.02) continue;
+        shadowFigure(pose ? pose(k) : stridePose(k), x0 + dir * STRIDE * rate * (k - k0), { alpha: alpha * a, flip: dir, ...o });
+    }
+}
+// Steps that arrive at x on beat kEnd (the figure then stops there).
+const arriveFrom = (x, dir, t0, kEnd, rate = 1) => x - dir * STRIDE * rate * (kEnd - Math.ceil((t0 - BEAT0) / BEAT));
+function walkerShadow(T, t0, t1, x0, dir, { look: lk = {}, alpha = 1, rate = 1 } = {}) {
+    ghostSteps(T, t0, t1, x0, dir, { alpha, rate, look: lk });
 }
 
 function prelude(T) {
@@ -240,14 +278,13 @@ function afternoon(T) {
             // Someone walks up, stops by the pillar and kneels; only the shadow reaches the cat.
             if (T >= 19.6 && T < 30.38) {
                 const xStop = 1020, fx = 0;
-                let pose;
-                if (T < tStop) pose = walkAt(T, tStop, -100);
-                else {
-                    const st = standPose(0), k1 = S(T, tStop, tStop + 0.5);
-                    pose = blendPose(walkAt(tStop, tStop, -100), st, k1);
-                    if (T > 24.95) pose = blendPose(st, kneelPose(0, [150, -175]), S(T, 24.95, 25.6) * (1 - S(T, 29.6, 30.3)));
+                const lk = { hairStyle: 1, bag: 1 };
+                ghostSteps(T, 19.6, tStop - 0.01, arriveFrom(xStop, 1, 19.6, 39), 1, { look: lk });
+                if (T >= tStop) {
+                    const st = standPose(0);
+                    const pose = T > 24.95 ? blendPose(st, kneelPose(0, [150, -175]), S(T, 24.95, 25.6) * (1 - S(T, 29.6, 30.3))) : st;
+                    shadowFigure(pose, xStop - 0 * fx, { alpha: ss((T - tStop) / 0.07), look: lk });
                 }
-                shadowFigure(pose, xStop - 0 * fx, { look: { hairStyle: 1, bag: 1 } });
             }
             // Two strokes on the beat, then the hand rests while the cat squints.
             const handIn = S(T, 25.3, 25.7) * (1 - S(T, 29.5, 30.1));
@@ -280,11 +317,10 @@ function library(T) {
     shadowBegin();
     const r = rng(53);
     for (let i = 0; i < 9; i++) {
-        const t0 = 30.1 + i * 0.5 + r() * 0.3, dir = r() < 0.5 ? 1 : -1, x0 = dir > 0 ? -60 : 1980, rate = 2.4 + r();
-        if (T < t0 || T > t0 + 6) continue;
-        const pose = walkAt(t0 + (T - t0) * rate, t0, 0), x = x0 + dir * (T - t0) * 330, o = { alpha: 0.9, flip: dir, scale: 0.2, skew: 0, look: { hairStyle: i % 3, bag: i % 2 } };
-        shadowFigure(pose, x, { ...o, y: 834 });
-        shadowFigure(pose, x, { ...o, y: 846, alpha: 0.22, mirror: 1 });
+        const t0 = 29.0 + i * 0.6 + r() * 0.3, dir = r() < 0.5 ? 1 : -1, x0 = 120 + r() * 1500, rate = 1.0 + 0.25 * r();
+        const o = { scale: 0.2, skew: 0, rate: rate * 0.2, look: { hairStyle: i % 3, bag: i % 2 } };
+        ghostSteps(T, t0, t0 + 6, x0, dir, { ...o, alpha: 0.9, y: 834 });
+        ghostSteps(T, t0, t0 + 6, x0, dir, { ...o, alpha: 0.22, y: 846, mirror: 1 });
     }
     setCam(c); shadowEnd(0.75 - 0.25 * night, 1.2);
     grade('morning', 0.5 * (1 - S(T, 30.38, 31.6)));
@@ -332,11 +368,10 @@ function ringFountain(T) {
     c.restore();
     shadowBegin();
     const r2 = rng(17);
-    for (let i = 0; i < 4; i++) { const t0 = 90.2 + i * 0.7, dir = i % 2 ? -1 : 1; walkerShadow(T, t0, t0 + 5, dir > 0 ? -300 : 2100, dir, { rate: 1.6 + r2() * 0.6, alpha: 0.8, look: { hairStyle: i % 3, bag: 1 } }); }
+    for (let i = 0; i < 4; i++) { const t0 = 90.2 + i * 0.7, dir = i % 2 ? -1 : 1; walkerShadow(T, t0, t0 + 5, dir > 0 ? -300 : 2100, dir, { rate: 1.05 + r2() * 0.2, alpha: 0.8, look: { hairStyle: i % 3, bag: 1 } }); }
     const tStop = beatAt(147);
-    let pose = T < tStop ? walkAt(T, tStop, -60) : blendPose(walkAt(tStop, tStop, -60), standPose(0, { lean: 0.08 }), S(T, tStop, tStop + 0.6));
-    if (T >= tStop) pose.head = 0.18 * S(T, tStop + 0.4, tStop + 1.2);
-    shadowFigure(pose, 820, { look: { hairStyle: 2, bag: 1 } });
+    ghostSteps(T, 89.45, tStop - 0.01, arriveFrom(820, 1, 89.45, 147), 1, { look: { hairStyle: 2, bag: 1 } });
+    if (T >= tStop) { const pose = standPose(0, { lean: 0.08 }); pose.head = 0.18 * S(T, tStop + 0.4, tStop + 1.2); shadowFigure(pose, 820, { alpha: ss((T - tStop) / 0.07), look: { hairStyle: 2, bag: 1 } }); }
     groundShadow(0.5 * (1 - 0.5 * morning));
 }
 
@@ -355,7 +390,7 @@ function cornerDays(T) {
         people: () => {
             const r = rng(31);
             for (let i = 0; i < 11; i++) {
-                const t0 = 30.2 + i * 0.42 + r() * 0.2, dir = r() < 0.55 ? 1 : -1, rate = 2.2 + r() * 1.2;
+                const t0 = 30.2 + i * 0.42 + r() * 0.2, dir = r() < 0.55 ? 1 : -1, rate = 1.0 + r() * 0.25;
                 walkerShadow(T, t0, t0 + 3.2, dir > 0 ? -300 : 2000, dir, { rate, alpha: 0.85, look: { hairStyle: i % 3, bag: i % 2 } });
             }
             if (T >= 34.6) {
@@ -414,10 +449,12 @@ function cornerEmpty(T) {
             // The newcomer stops, looks for a while, and walks on.
             if (T >= 89.45 && T < 96.2) {
                 const tStop = beatAt(147);
-                let pose = T < tStop ? walkAt(T, tStop, -60) : blendPose(walkAt(tStop, tStop, -60), standPose(0, { lean: 0.08 }), S(T, tStop, tStop + 0.6));
-                if (T >= tStop) pose.head = 0.18 * S(T, tStop + 0.4, tStop + 1.2);
-                const out = S(T, 95.2, 96.2);
-                shadowFigure(pose, 820, { alpha: 1 - out, look: { hairStyle: 2, bag: 1 } });
+                const lk = { hairStyle: 2, bag: 1 }, out = S(T, 95.2, 96.2);
+                ghostSteps(T, 89.45, tStop - 0.01, arriveFrom(820, 1, 89.45, 147), 1, { look: lk });
+                if (T >= tStop) {
+                    const pose = standPose(0, { lean: 0.08 }); pose.head = 0.18 * S(T, tStop + 0.4, tStop + 1.2);
+                    shadowFigure(pose, 820, { alpha: ss((T - tStop) / 0.07) * (1 - out), look: lk });
+                }
             }
             runnerShadow(T, 97.1, { look: { hairStyle: 1 } });
         },
@@ -437,14 +474,14 @@ function memoryAndEcho(T) {
             // Everyone who once passed walks away at once, in every direction.
             if (T >= 124.3 && T < 129.24) {
                 const r = rng(77);
-                for (let i = 0; i < 9; i++) { const dir = i % 2 ? 1 : -1, x0 = 300 + r() * 800; walkerShadow(T, 124.3 + i * 0.18, 129.3, x0, dir, { rate: 1.6, alpha: 0.55 * (1 - S(T, 127.6, 129.2)), look: { hairStyle: i % 3, bag: (i + 1) % 2 } }); }
+                for (let i = 0; i < 9; i++) { const dir = i % 2 ? 1 : -1, x0 = 300 + r() * 800; walkerShadow(T, 124.3 + i * 0.18, 129.3, x0, dir, { rate: 1.15, alpha: 0.55 * (1 - S(T, 127.6, 129.2)), look: { hairStyle: i % 3, bag: (i + 1) % 2 } }); }
             }
             // In the dream, all the passers-by of the film replay at once, faintly.
             if (T >= 134.27) {
                 const a = hold(T, 134.27, 138.9, 0.8) * 0.5;
                 runnerShadow(T - 134.27 + 15.0, 15.0, { alpha: a });
-                walkerShadow(T - 134.27 + 30.4, 30.4, 34, -300, 1, { rate: 2.4, alpha: a });
-                walkerShadow(T - 134.27 + 30.8, 30.8, 34.5, 2000, -1, { rate: 2.8, alpha: a, look: { bag: 1 } });
+                walkerShadow(T - 134.27 + 30.4, 30.4, 34, -300, 1, { rate: 1.1, alpha: a });
+                walkerShadow(T - 134.27 + 30.8, 30.8, 34.5, 2000, -1, { rate: 1.2, alpha: a, look: { bag: 1 } });
                 runnerShadow(T - 134.27 + 1.2 + 97.1, 97.1, { alpha: a, dir: -1 });
             }
         },
@@ -485,8 +522,7 @@ function sameSunlight(T) {
     const a1 = S(T, 173.0, 175.0), a2 = S(T, 175.6, 177.6), out = S(T, 184.2, 186.4);
     c.fillStyle = PAL.ink; c.textAlign = 'left';
     c.globalAlpha = a1 * (1 - out); c.font = '76px VerseHand,"PingFang SC",serif'; c.fillText('一圈又一圈', 170, 390);
-    c.globalAlpha = a2 * (1 - out); c.font = '32px VerseHand,"PingFang SC",serif'; c.fillText('谨以此片，献给中国药科大学建校九十周年', 174, 462);
-    c.font = '26px VerseHand,"PingFang SC",serif'; c.fillStyle = PAL.inkSoft; c.fillText('1936 — 2026', 174, 512);
+    c.globalAlpha = a2 * (1 - out); c.font = '30px VerseHand,"PingFang SC",serif'; c.fillStyle = PAL.inkSoft; c.fillText('1936 — 2026', 174, 456);
     c.globalAlpha = out; c.fillStyle = '#1f2a30'; c.fillRect(0, 0, W, H);
     c.restore();
 }
@@ -544,7 +580,7 @@ function drawRunner(rn, T, { trail = 1.4, history = 0, col = PAL.cream } = {}) {
     c.restore();
 }
 
-function trackBase(T, { infield = PAL.infield, rings = 0, ringSeed = 1, z = 0, catSpot = 0, catHop = 0, night = 0 } = {}) {
+function trackBase(T, { infield = PAL.infield, rings = 0, ringSeed = 1, z = 0, night = 0 } = {}) {
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = PAL.paper; c.fillRect(0, 0, W, H);
     // Stand wall above the top straight, with the pillar corner where the cat lives.
     const wallA = proj(-A - 340, -R0 - LANE * NL - 120), wallB = proj(A + 340, -R0 - LANE * NL - 120);
@@ -557,19 +593,6 @@ function trackBase(T, { infield = PAL.infield, rings = 0, ringSeed = 1, z = 0, c
     // Growth rings: every lap ever run leaves a line, slightly offset, like a tree.
     const r = rng(ringSeed);
     for (let i = 0; i < rings; i++) { const rr = R0 + 4 + ((i * 7.3 + r() * 6) % (LANE * NL - 8)); polyLine(ringPath(rr, z, 120), '#fbf4e4', 1.4 * Math.min(2, VIEW.cam.z), 0.22 + 0.14 * r()); }
-    // The cat: a small white shape at the foot of the wall, in its patch of sun.
-    const spots = [[-A - 150, -R0 - LANE * NL - 95], [-A + 60, -R0 - LANE * NL - 95]];
-    const sp = [lerp(spots[0][0], spots[1][0], catHop), lerp(spots[0][1], spots[1][1], catHop) - Math.sin(catHop * Math.PI) * 30];
-    const sun = proj(lerp(spots[0][0], spots[1][0], catSpot) + 10, spots[0][1] + 6);
-    c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgba(244,206,140,.55)'; c.beginPath(); c.ellipse(sun[0], sun[1], 70 * VIEW.cam.z, 34 * VIEW.cam.z, -0.2, 0, Math.PI * 2); c.fill(); c.restore();
-    const q = proj(...sp), k = VIEW.cam.z;
-    c.save(); c.translate(...q); c.scale(k, k);
-    c.fillStyle = 'rgba(60,70,95,.22)'; c.beginPath(); c.ellipse(3, 4, 22, 10, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#6d6a66'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(12, 2, 14, 0.2, 2.0); c.stroke();
-    c.fillStyle = '#f7f2e8'; c.beginPath(); c.ellipse(0, 0, 20, 12, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#6b6a6c'; c.beginPath(); c.arc(-15, -3, 8, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#9a968f'; c.beginPath(); c.ellipse(10, -3, 7, 5, 0, 0, Math.PI * 2); c.fill();
-    c.restore();
     if (night > 0) { c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = night; c.fillStyle = '#5f6f95'; c.fillRect(0, 0, W, H); c.restore(); }
 }
 
@@ -590,10 +613,9 @@ function trackOne(T) {
     const seasons = ['#b9c48f', '#a1b07a', '#c7a46c', '#e0e0d6'], si = range(T, 59.55, 69.55) * 4;
     const i0 = Math.min(3, Math.floor(si)), inf = T < 59.55 ? PAL.infield : T > 69.55 ? PAL.infield : mix(seasons[i0], seasons[Math.min(3, i0 + 1)], ss((si - i0 - 0.75) / 0.25));
     const laps = Math.floor(clamp((T - 49.55) / 22) ** 1.6 * 60);
-    trackBase(T, { infield: inf, rings: laps, catSpot: S(T, 57.0, 58.2), catHop: S(T, 57.2, 57.9), night: dayNight(T, 52.4, 54.9) });
+    trackBase(T, { infield: inf, rings: laps, night: dayNight(T, 52.4, 54.9) });
     R1.forEach((rn) => drawRunner(rn, T, { trail: 1.2 }));
     if (T > 66.5) R1.slice(6).forEach((rn) => drawRunner(rn, T, { history: 1 }));
-    if (T >= 67.24) { const q = proj(-A - 150, -R0 - LANE * NL - 95); c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.5 * hold(T, 67.24, 79, 1.2); const g = c.createRadialGradient(...q, 0, ...q, 120 * VIEW.cam.z); g.addColorStop(0, 'rgba(255,240,200,.9)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(q[0] - 300, q[1] - 300, 600, 600); c.restore(); }
     weather(T, 59.55, 69.55);
 }
 function weather(T, a, b) {
@@ -654,22 +676,25 @@ function realCat(T) {
     c.restore();
     c.save(); c.globalAlpha = b; c.fillStyle = PAL.ink; c.textAlign = 'left';
     c.font = '44px VerseHand,"PingFang SC",serif'; c.fillText('献给药大田径场的', 1130, 500);
-    c.fillText('那只猫。', 1130, 570); c.restore();
+    c.fillText('那只猫', 1130, 570); c.restore();
 }
 
 // ---------- Captions ----------
 function caption(T, lyrics) {
     const i = lyrics.findIndex((l) => T >= l.t && T < l.end); if (i < 0) return null;
     const l = lyrics[i], age = T - l.t, dur = l.end - l.t, out = clamp((age - dur + 0.3) / 0.3);
-    const corner = inCorner(l.t + 0.01);
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = '46px VerseHand,"PingFang SC",sans-serif';
-    const chars = [...l.text], ws = chars.map((ch) => c.measureText(ch).width + 3), total = ws.reduce((a, b) => a + b, 0);
-    let x = corner ? 150 : (W - total) / 2, y = corner ? 190 : 1000; const col = corner ? '#5a4f46' : '#4b5462';
-    if (!corner) { c.fillStyle = 'rgba(236,228,210,.72)'; c.globalAlpha = 1 - out; c.fillRect(x - 30, y - 50, total + 60, 72); }
-    c.fillStyle = col;
-    chars.forEach((ch, j) => { const k = ss((age - j * 0.03) / 0.3); c.globalAlpha = k * (1 - out); c.fillText(ch, x, y + (1 - k) * 8); x += ws[j]; });
+    // One place and one voice for every line: bottom centre, warm white serif, a soft shadow instead of an outline.
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = '42px Film,"Songti SC",serif';
+    const chars = [...l.text], ws = chars.map((ch) => c.measureText(ch).width + 4), total = ws.reduce((a, b) => a + b, 0);
+    const x0 = (W - total) / 2, y = 1012; let x = x0;
+    // A faint dark haze behind the line keeps it readable on pale paper and wall.
+    const hz = c.createRadialGradient(W / 2, y - 14, 0, W / 2, y - 14, total * 0.75 + 80);
+    hz.addColorStop(0, 'rgba(28,30,38,.5)'); hz.addColorStop(0.55, 'rgba(28,30,38,.28)'); hz.addColorStop(1, 'rgba(28,30,38,0)');
+    c.globalAlpha = 1 - out; c.save(); c.translate(0, y - 14); c.scale(1, 0.2); c.translate(0, -(y - 14)); c.fillStyle = hz; c.fillRect(0, y - 14 - total, W, total * 2); c.restore();
+    c.fillStyle = '#fbf4e4'; c.shadowColor = 'rgba(20,18,16,.6)'; c.shadowBlur = 8; c.shadowOffsetY = 1.5;
+    chars.forEach((ch, j) => { const k = ss((age - j * 0.03) / 0.3); c.globalAlpha = k * (1 - out); c.fillText(ch, x, y + (1 - k) * 6); x += ws[j]; });
     c.restore();
-    return { index: i, x: corner ? 150 : (W - total) / 2, y, width: total };
+    return { index: i, x: x0, y, width: total };
 }
 
 export function draw(T, lyrics, subtitles = true) {
@@ -694,7 +719,7 @@ export function draw(T, lyrics, subtitles = true) {
         c.fillStyle = PAL.paper; c.fillRect(0, 0, W, H); c.strokeStyle = PAL.cream; c.lineWidth = 9; c.beginPath(); c.moveTo(0, 1009); c.lineTo(W, 1009); c.stroke(); c.restore();
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
-    finish(c, Math.floor(T * 12), W, H);
+    finish(c, Math.floor((T + 4) * 12), W, H);
     const cap = subtitles ? caption(T, lyrics) : null;
     return { scene: (shots.find((s) => T >= s.from && T < s.to) || shots.at(-1)).name, caption: cap };
 }
