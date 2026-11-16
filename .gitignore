@@ -16,3 +16,9 @@ resources/
 
 # Frontend dependencies
 node_modules/
+
+# MV renders stay outside the repository; the work uses realtime Canvas.
+/static/works/round-and-round/**/*.mp4
+/static/works/round-and-round/**/*.mov
+/static/works/round-and-round/**/*.webm
+/static/works/round-and-round/**/*.wav

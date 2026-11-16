@@ -1,13 +1,13 @@
 {{ define "main" }}
 {{ $app := "static/works/round-and-round/app/" }}
-{{ $files := slice "index.html" "style.css" "film.js" "v7/scenes.js" "v7/figure.js" "cycle/core.js" "cycle/design.js" "cycle/paper.js" "lyrics.json" "film-preview.html" }}
+{{ $files := slice "index.html" "style.css" "film.js" "v7/scenes.js" "v7/figure.js" "cycle/core.js" "cycle/design.js" "cycle/paper.js" "lyrics.json" }}
 {{ $all := "" }}
 {{ range $files }}{{ $all = printf "%s%s" $all (readFile (printf "%s%s" $app .)) }}{{ end }}
 {{ $version := md5 $all }}
 <main class="main world-work" id="main" aria-label="水粉动画 MV《一圈又一圈》">
     <iframe
         class="world-work-frame"
-        src="{{ "/works/round-and-round/app/film-preview.html" | relURL }}?v={{ $version }}"
+        src="{{ "/works/round-and-round/app/index.html" | relURL }}?v={{ $version }}"
         title="一圈又一圈：药大田径场的猫"
         allow="fullscreen; autoplay"
         allowfullscreen

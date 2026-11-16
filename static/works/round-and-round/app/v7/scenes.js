@@ -56,7 +56,7 @@ export async function prepare(ctx, version = 'v7') {
     const names = ['lit', 'shade', 'belly', 'mid', 'sleep', 'squint', 'peek', 'stretch', 'memory', 'lib-day', 'lib-night', 'garden-summer', 'garden-autumn', 'cpu-day', 'cpu-dusk', 'ring-day', 'ring-dawn'];
     const imgs = await Promise.all(names.map((n) => load(`art/v7/${n}.webp?v=${version}`)));
     names.forEach((n, i) => (IMG[n] = imgs[i]));
-    photo = await load(`art/real-cat.jpg?v=${version}`);
+    photo = await load(`art/real-cat.webp?v=${version}`);
     for (const n of ['belly', 'mid', 'sleep', 'squint', 'peek', 'stretch']) SPR[n] = cutCat(IMG[n], IMG.lit);
     sh = canvas(); shc = sh.getContext('2d'); tmp = canvas(); tmpc = tmp.getContext('2d'); lay = canvas().getContext('2d'); penA = canvas().getContext('2d'); penB = canvas().getContext('2d');
 }

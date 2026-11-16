@@ -1,6 +1,6 @@
 # 一圈又一圈
 
-当前制作范围：**完整原曲 0–186.558435 秒，另接 4 秒真实猫照片彩蛋**。博客 `/works/round-and-round/` 已接入 v7 完整视频；作品保持草稿，未发布。
+当前制作范围：**完整原曲 0–186.558435 秒，另接 4 秒真实猫照片彩蛋**。博客 `/works/round-and-round/` 使用 v7 实时 Canvas 动画，画面跟随音频时钟绘制。作品已发布，本次入口调整需随代码部署生效。
 
 ## 当前版本 v7：固定点与螺旋
 
@@ -44,8 +44,22 @@ LRC 的每句起点比实际演唱早 3 拍（约 1.86 秒，按 96.8 BPM 与人
 - `v7/figure.js`：只用于生成墙上影子的步态姿态，人体本身不绘制。
 - `art/v7/*.webp`：水粉墙角底图（有光 `lit`、无光 `shade`）、猫的状态图（`belly`、`mid`、`sleep`、`squint`、`peek`、`stretch`）、旧照片 `memory`，以及校景 `lib-day`/`lib-night`（参考 `guide-07.jpg`）、`garden-summer`/`garden-autumn`（参考 `garden-2.jpg`），夜景与秋景由日景、夏景改色得到，构图一致，可以直接交叉溶解。`cpu-day`/`cpu-dusk`、`ring-day`/`ring-dawn` 参考作者提供的照片（本机 `mv/refs/campus/i-love-cpu.jpg`、`ring-sculpture.jpg`）。以真实猫照片为身份参考生成，同一机位；猫通过与空底图做差抠出，状态之间交叉溶解。原始 PNG 在本机 `mv/refs/v7/`。
 - `film.js`：默认版本 v7，按音频时间绘制，提供 `window.mvCapture` 导出入口。
-- `film-preview.html`、`film-v7.mp4`、`film-v7-poster.webp`：博客使用的播放器、成片（网络版 CRF 27，约 54 MB）与海报。旧的 `film-v6.mp4`、`cycle/` 仍在目录中，未被博客引用。
+- `index.html`：博客的实时动画入口，提供播放、暂停、进度、字幕开关与全屏；通过 `film.js` 调用 v7 场景，不请求 MP4。
+- `cycle/core.js`、`cycle/design.js`、`cycle/paper.js`：v7 仍依赖的数学、颜色与纸面绘制工具；其余旧版脚本和旧素材已移出静态目录。
+- `art/real-cat.webp`：片尾真实照片的网页版本，1200×1600，原始照片在仓库外保留。
+- 音频作为唯一播放时钟，画面最高每秒绘制 24 次；拖动进度时直接按目标时间绘制，不累计帧偏差。
+- 控制条位于顶部，避开底部歌词；播放后自动收起，移动指针、点击或键盘聚焦时可再次操作。
+- 本次清理后作品静态资源约 8.99 MB，完整构建目录约 9.00 MB，均低于 10 MB。
 
 导出：本机 `/Users/bug1024/Documents/《一圈又一圈》/mv/tools/render-v7.cjs`（需在 app 目录开 8794 端口静态服务），24fps 浏览器采帧，FFmpeg 编码，直接使用原始 WAV。母版在 `mv/out/一圈又一圈-v7.mp4`。
 
 校园资料见 `docs/round-and-round-sources.json`。
+
+
+## 资源与 Git 约束
+
+- `static/works/round-and-round/` 整个作品目录必须低于 10,000,000 字节，包含封面、字体、音频、插画和代码。
+- 成片 MP4/MOV/WebM 和原始 WAV 不放入该目录，不纳入 Git；`.gitignore` 已加入对应规则。音频使用现有 `song.m4a`。
+- 旧的网页静态目录已完整备份至本机 `mv/archive-before-realtime-20261116/`；移出的废弃文件在 `mv/retired-public-assets-20261116/`。
+- 以上操作清理当前工作树，不改写已推送的 Git 历史；历史中的两份 MP4 blob 仍存在。
+- 本机导出脚本需要显式运行来生成离线视频，博客播放不依赖导出产物。
