@@ -9,12 +9,12 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 const $=s=>document.querySelector(s), canvas=$('#world');
 let renderer;
 try {renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(e){$('#loading').remove();$('#error').hidden=false;throw e;}
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<760?1.5:2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<760?1.5:2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#error').hidden=false;});canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const scene=new THREE.Scene();scene.background=new THREE.Color('#dce7df');scene.fog=new THREE.Fog('#dce7df',24,65);
 const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,100);const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=false;controls.minDistance=10;controls.maxDistance=55;controls.minPolarAngle=.28;controls.maxPolarAngle=Math.PI*.465;controls.target.set(0,.85,0);
 function resetCamera(){camera.position.set(10.2,10.2,16.3);camera.position.multiplyScalar(Math.max(1,Math.sqrt(1.45/camera.aspect))*(innerWidth<760?1.15:1));controls.target.set(0,innerWidth<760?-.55:.8,0);controls.update();}resetCamera();
-const hemi=new THREE.HemisphereLight('#d7e8eb','#555039',1.30);scene.add(hemi);const sun=new THREE.DirectionalLight('#ffe2b1',3.05);sun.position.set(-7,11,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.5,far:40});sun.shadow.normalBias=.018;sun.shadow.bias=-.0002;sun.shadow.radius=4;scene.add(sun);const fill=new THREE.DirectionalLight('#e2edf0',.60);fill.position.set(4,6,9);scene.add(fill);
+const hemi=new THREE.HemisphereLight('#d7e8eb','#555039',1.30);scene.add(hemi);const sun=new THREE.DirectionalLight('#ffe2b1',3.05);sun.position.set(-7,11,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.5,far:40});sun.shadow.normalBias=.018;sun.shadow.bias=-.0002;sun.shadow.radius=3.4;scene.add(sun);const fill=new THREE.DirectionalLight('#e2edf0',.60);fill.position.set(4,6,9);scene.add(fill);
 const mats={};function mat(color,roughness=.82){return mats[color]??=new THREE.MeshStandardMaterial({color,roughness,flatShading:true});}
 function mesh(g,m,p,parent=scene){const o=new THREE.Mesh(g,typeof m==='string'?mat(m):m);if(p)o.position.set(...p);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
 function ellipsoid(p,s,c,parent=scene,segments=12){const o=mesh(new THREE.SphereGeometry(1,segments,8),c,p,parent);o.scale.set(...s);return o;}
@@ -41,7 +41,16 @@ let rainLevel=.4,windLevel=.35,sunLevel=.7,wet=.55;
 const clear=new THREE.Color('#dce7df'),overcast=new THREE.Color('#c4cecb'),sky=new THREE.Color(),tint=new THREE.Color();
 const rainLabel=v=>v<.08?'放晴':v<.35?'毛毛雨':v<.65?'小雨':v<.88?'中雨':'大雨',windLabel=v=>v<.1?'无风':v<.4?'微风':v<.7?'阵风':'大风';
 // Sun and rain share the light: the more it rains, the flatter, cooler and greyer the afternoon gets.
-function applyLight(){const r=rainLevel,v=sunLevel;sun.intensity=(1.35+v*2.4)*(1-.75*r);sun.shadow.intensity=1-.6*Math.min(1,r*1.3);sun.color.set(v<.35?'#ffc486':'#fff2cf').lerp(tint.set('#dfe7ea'),r);hemi.intensity=(.85+v*.65)*(1+.12*r);hemi.color.set('#d7e8eb').lerp(tint.set('#cfd8da'),r);fill.intensity=.6+r*.3;environment.setSun(v*(1-.85*r));
+function applyLight(){
+  const r=rainLevel,v=sunLevel;
+  const cloud=1-Math.exp(-3.6*r);
+  sun.intensity=(.98+v*1.95)*(1-.82*cloud);
+  sun.shadow.intensity=.68-.49*cloud;
+  sun.color.set('#ffcb95').lerp(tint.set('#ffeacb'),v).lerp(tint.set('#dfe7ea'),cloud);
+  hemi.intensity=.95+v*.65+cloud*.92;
+  hemi.color.set('#d4e5ef').lerp(tint.set('#d5dfe0'),cloud);
+  fill.intensity=.48+.31*cloud;
+  environment.setSun(v*(1-.96*cloud));
 sky.copy(clear).lerp(overcast,r);scene.background.copy(sky);scene.fog.color.copy(sky);renderer.toneMappingExposure=1.04-.07*r;environment.setSky(tint.set('#b3d6d3').lerp(new THREE.Color('#a7b6b5'),r));
 document.body.style.background='#'+sky.getHexString();$('#weather-status').textContent=r<.08?'溪边，营业中':`${rainLabel(r)}，营业中`;}
 let running=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=performance.now(),flow=.4,scoopTime=-1,caught=0,scoopCandidate=null,bubbleUntil=4;let message='我看看…';
@@ -72,7 +81,7 @@ const viewDistance=camera.position.distanceTo(controls.target);scene.fog.near=vi
 environment.setWeather({rain:rainLevel,wet,wind:air.wind,flutter:air.flutter});rain.update(step,rainLevel,air.wind,renderer.getPixelRatio());
 sound.update({rain:rainLevel,wind:air.wind,flutter:air.flutter,flow},running);
 if(scoopTime>=0){scoopTime+=step;const u=scoopTime;rightArm.rotation.z=u<.5?-.22*Math.sin(u/.5*Math.PI/2):u<1.1?-.22+.95*Math.sin((u-.5)/.6*Math.PI/2):u<2?.73:.73*(1-THREE.MathUtils.smoothstep(u,2,3));girl.rotation.z=-rightArm.rotation.z*.07;netGroup.getWorldPosition(lastNetPos);
-if(u>.6&&u-step<=.6){const p=netGroup.localToWorld(netCenter.clone());ripple(p.x,p.z);let nearest=null,distance=1.2;fishes.forEach(f=>{const d=Math.hypot(f.g.position.x-p.x,f.g.position.z-p.z);if(d<distance){distance=d;nearest=f;}f.panic=.7;});scoopCandidate=nearest;}
+if(u>.6&&u-step<=.6){const p=netGroup.localToWorld(netCenter.clone());ripple(p.x,p.z);let nearest=null,distance=1.2;fishes.forEach(f=>{const d=Math.hypot(f.g.position.x-p.x,f.g.position.z-p.z);if(d<distance){distance=d;nearest=f;}if(d<1.8)f.panic=Math.max(f.panic,.85*(1-d/1.8));});scoopCandidate=nearest;}
 if(u>1.3&&u-step<=1.3){if(scoopCandidate){caught++;$('#count').textContent=caught;say('捞到啦！',2.8);scoopCandidate.g.visible=true;}else say('咦？又跑掉了…',2.8);}
 if(u>3){scoopTime=-1;rightArm.rotation.z=0;girl.rotation.z=0;$('#scoop').disabled=false;if(scoopCandidate){scoopCandidate.g.visible=true;scoopCandidate.z=-3.2;scoopCandidate=null;}}}
 updateCharacter(time,scoopTime,scoopTime>1.3&&!!scoopCandidate);

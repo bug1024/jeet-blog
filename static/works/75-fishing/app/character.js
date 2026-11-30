@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function create75(scene) {
   const palette = {
     skin: '#ffc18c', hair: '#45251e', hairLight: '#68402d',
-    orange: '#f56616', seam: '#d64b0c', blue: '#097cce',
+    orange: '#e8732c', seam: '#bb5421', blue: '#097cce',
     sole: '#0767b2', shirt: '#fff9ee', strap: '#38433d',
   };
   const materials = new Map();
@@ -15,6 +15,7 @@ export function create75(scene) {
     }));
     const result = materials.get(color);
     if (color === palette.skin) {result.emissive.set('#b96d44'); result.emissiveIntensity = .16;}
+    if (color === palette.blue || color === palette.sole) result.roughness = .48;
     return result;
   }
   function add(geometry, color, parent, position = [0, 0, 0]) {
@@ -45,7 +46,6 @@ export function create75(scene) {
   }
   const girl = new THREE.Group();
   girl.position.set(-1.63, .40, .48); girl.rotation.y = .27; scene.add(girl);
-  oval([0, -.025, 0], [.83, .18, .63], '#c3c7ac', girl);
 
   // A longer three-and-a-half-head silhouette, with bent knees and a wide stance.
   for (const side of [-1, 1]) {
@@ -282,18 +282,24 @@ export function create75(scene) {
     const ctx = c.getContext('2d');
     const poly = (points, color) => {ctx.fillStyle = color; ctx.beginPath();
       points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath(); ctx.fill();};
-    ctx.fillStyle = '#ef9873'; ctx.fillRect(12,77,15,4); ctx.fillRect(101,77,15,4);
-    // Broad, slightly angled upper lids and black square pupils.
     for (const center of [35,94]) {
       const side = center < 64 ? -1 : 1;
-      if (blink) { poly([[center-11,65],[center+10,67],[center+10,70],[center-11,68]], '#493124'); }
-      else {
-        poly([[center-12,55],[center+11,58],[center+9,74],[center-10,74]], '#fff8e9');
-        ctx.fillStyle='#38261f'; ctx.fillRect(center-4+(mood==='focus'?3:0),59,11,16);
-        poly([[center-13,53],[center+12,56],[center+12,60],[center-13,57]], '#462b21');
+      const cheekX = center + side*10;
+      const blush = ctx.createRadialGradient(cheekX,78,1,cheekX,78,12);
+      blush.addColorStop(0,'rgba(219,113,80,.54)');
+      blush.addColorStop(1,'rgba(219,113,80,0)');
+      ctx.fillStyle = blush;ctx.fillRect(cheekX-12,66,24,24);
+      if (blink) {
+        poly([[center-10,65],[center,67],[center+10,64],[center+9,68],[center,70],[center-10,68]], '#493124');
+      } else {
+        const gaze = mood === 'focus' ? 3 : 0;
+        poly([[center-11,58],[center-6,54],[center+5,53],[center+12,57],[center+10,69],[center+5,73],[center-7,72],[center-11,68]], '#fff8e9');
+        ctx.fillStyle='#4b3328';ctx.fillRect(center-5+gaze,55,10,15);
+        ctx.fillStyle='#fff5dd';ctx.fillRect(center-4+gaze,56,4,4);
+        poly([[center-12,59],[center-8,54],[center+3,51],[center+10,53],[center+12,57],[center+5,55],[center-5,56]], '#462b21');
       }
-      const tilt = mood === 'focus' ? side * -4 : side * 2;
-      poly([[center-11,40-tilt],[center+9,40+tilt],[center+9,43+tilt],[center-11,43-tilt]], '#70432e');
+      const lift = mood === 'curious' && side > 0 ? -4 : 0;
+      poly([[center-10,44+lift],[center-4,40+lift],[center+7,40+lift],[center+10,43+lift],[center-3,43+lift]], '#70432e');
     }
     if (mood === 'happy') {
       poly([[52,88],[77,87],[74,97],[68,101],[59,98]], '#a94928');
@@ -347,12 +353,18 @@ export function create75(scene) {
   }));
   const grip = new THREE.Vector3();
   function updateCharacter(time, scoopTime, success) {
-    head.position.y=1.44+Math.sin(time*2)*.009;
-    head.rotation.x=.035+(scoopTime>=0?Math.sin(scoopTime*2)*.055:0);
-    head.rotation.y=.13+Math.sin(time*.45)*.035;
-    head.rotation.z=-.045+Math.sin(time*.75)*.018;
-    const blink=time%4.7>4.53;
-    expressionMaterial.map=faceTexture(success?'happy':'focus',blink);
+    const idle = scoopTime < 0;
+    const breath = Math.sin(time*2.1);
+    const glance = idle ? THREE.MathUtils.smoothstep(Math.sin(time*.61+.8*Math.sin(time*.29)),.44,.94) : 0;
+    torso.rotation.x = .11 + breath*.008 + glance*.034;
+    torso.rotation.z = idle ? .016*Math.sin(time*.63) : 0;
+    head.position.y = 1.44 + breath*.008;
+    head.rotation.x = .012 + glance*.105 + (idle ? 0 : Math.sin(scoopTime*2)*.055);
+    head.rotation.y = .12 + glance*.16 + Math.sin(time*.45)*.035;
+    head.rotation.z = -.035 - glance*.07;
+    const blinkPhase = time + .52*Math.sin(time*.49);
+    const blink = blinkPhase%4.7 > 4.54;
+    expressionMaterial.map = faceTexture(success ? 'happy' : (idle && glance < .4 ? 'curious' : 'focus'),blink);
     // Net first, then arm endpoints; no detached second hand during the lift.
     girl.updateWorldMatrix(true,true);
     for(const arm of arms) {
