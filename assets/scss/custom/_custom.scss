@@ -16,6 +16,15 @@
     --fs-lead: 0.9375rem;
     --font-mono: "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
     --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-reading: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+    --reading-size: 1.09375rem;
+    --reading-leading: 1.85;
+    --reading-tracking: 0.015em;
+    --reading-ink: var(--brand-copy);
+}
+
+@media (max-width: 720px) {
+    :root { --reading-size: 1.0625rem; }
 }
 
 :root[data-theme="dark"] {
@@ -526,13 +535,9 @@ button:focus-visible {
 }
 
 /* Article detail — a steel-blue coordinate panel stands in for a generic cover. */
-body:has(.article-page) {
-    --article-serif: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
-}
-
-:root:not([data-theme="dark"]) body:has(.article-page) {
+:root:not([data-theme="dark"]) body:has(main:is(.article-page, .home-main, .editorial-list, .career-page, .works-page, .about-page)) {
     --brand-paper: #fcfcfb;
-    --article-ink: #252525;
+    --reading-ink: #252525;
 }
 
 .article-page .main-inner {
@@ -596,7 +601,7 @@ body:has(.article-page) {
 
 .article-hero .post-title {
     max-width: 780px;
-    font-family: Baskerville, var(--article-serif);
+    font-family: Baskerville, var(--font-reading);
     margin: 24px 0 0;
     text-align: left;
     font-size: clamp(2.8rem, 4.65vw, 4.35rem);
@@ -611,7 +616,7 @@ body:has(.article-page) {
     max-width: 37em;
     margin: 20px 0 0;
     color: var(--brand-copy);
-    font-family: var(--article-serif);
+    font-family: var(--font-reading);
     font-size: 1rem;
     font-weight: 400;
     line-height: 1.7;
@@ -721,39 +726,43 @@ body:has(.article-page) {
     width: 100%;
     max-width: 860px;
     margin: 44px auto 0 !important;
-    color: var(--article-ink, var(--brand-copy));
-    font: 400 1.09375rem/1.85 var(--article-serif);
 }
 
-.article-body :is(p, ol, ul) {
+.article-body,
+.about-article .post-body {
+    color: var(--reading-ink);
+    font: 400 var(--reading-size)/var(--reading-leading) var(--font-reading);
+}
+
+:is(.article-body, .about-article .post-body) :is(p, ol, ul) {
     line-height: inherit;
 }
 
-.article-body :is(p, li) {
-    letter-spacing: 0.015em;
+:is(.article-body, .about-article .post-body) :is(p, li) {
+    letter-spacing: var(--reading-tracking);
 }
 
-.article-body :is(code, pre) {
+:is(.article-body, .about-article .post-body) :is(code, pre) {
     letter-spacing: normal;
 }
 
-.article-body :is(h2, h3, h4) {
-    font-family: var(--article-serif);
+:is(.article-body, .about-article .post-body) :is(h2, h3, h4) {
+    font-family: var(--font-reading);
     font-weight: 600;
     text-wrap: balance;
 }
 
-.article-body > p {
+:is(.article-body, .about-article .post-body) > p {
     margin: 0.85em 0;
 }
 
-.article-body > h2 {
+:is(.article-body, .about-article .post-body) > h2 {
     font-size: 1.625rem;
     margin: 3.15em 0 0.92em;
     line-height: 1.35;
 }
 
-.article-body > h3 {
+:is(.article-body, .about-article .post-body) > h3 {
     margin: 2.15em 0 0.62em;
     font-size: 1.3125rem;
     line-height: 1.45;
@@ -2092,16 +2101,15 @@ body:has(.article-page) {
     }
 
     .article-body {
-        font-size: 1.0625rem;
         margin-top: 54px !important;
     }
 
-    .article-body > h2 {
+    :is(.article-body, .about-article .post-body) > h2 {
         font-size: 1.4375rem;
         margin-top: 2.65em;
     }
 
-    .article-body > h3 {
+    :is(.article-body, .about-article .post-body) > h3 {
         font-size: 1.1875rem;
         margin-top: 1.85em;
     }
@@ -4016,12 +4024,15 @@ body:has(.article-page) {
 .tag-index-grid { gap: 0 40px; padding: 12px 0 48px; }
 .tag-index-item { min-height: 56px; border-bottom: 1px solid var(--brand-line); }
 .tag-index-line { visibility: hidden; }
-.topic-directory a { grid-template-columns: 40px minmax(0, 1fr) 60px 20px; gap: 20px; min-height: 0; padding: 24px 0; }
-.topic-directory h2 { font-size: 1.65rem; }
-.topic-directory p { margin-top: 8px; }
+.topic-directory a { grid-template-columns: 32px minmax(0, 1fr) max-content 16px; align-items: start; gap: 16px; min-height: 0; padding: 24px 0; }
+.topic-directory h2 { margin: 0; font-size: 1.65rem; line-height: 1.35; letter-spacing: -.02em; }
+.topic-directory p { display: block; max-width: 44em; margin: 5px 0 0; }
+.topic-directory a > :is(.topic-directory-number, strong, span:last-child) { padding-top: .35rem; color: var(--brand-slate); line-height: 1.5; }
+.topic-directory a > strong { font-size: var(--fs-ui); font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 .career-stage { padding: 32px 0; }
 .career-stage-head { padding-right: 28px; }
-.career-stage-index { margin-bottom: 16px; }
+.career-stage-index { margin-bottom: 8px; }
+.career-stage-head h2 { margin-bottom: 0; font-size: 1.5rem; line-height: 1.35; }
 .career-articles li { padding: 16px 0; }
 .topic-related { padding: 32px 0; }
 .topic-version-note { margin: 18px 0 0; color: var(--brand-slate); font-size: var(--fs-ui); }
@@ -4030,13 +4041,13 @@ body:has(.article-page) {
 .about-article .post-body > h2 { margin: 1.8em 0 .65em; padding-top: 0; border: 0; }
 .about-article .post-body > h2:first-child { margin-top: 0; }
 .works-directory { display: grid; grid-template-columns: 1fr; gap: 0; }
-.works-directory > li > a { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 48px; min-height: 0; padding: 24px 0; }
+.works-directory > li > a { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: start; gap: clamp(20px, 4vw, 48px); min-height: 0; padding: 24px 0; }
 .works-directory figure { width: 180px; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; background: transparent; }
 .works-directory figure img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: cover; object-position: center; transition: none; }
 .works-directory a:hover img { transform: none; }
 .works-card-copy { padding: 0; min-height: 0; min-width: 0; }
 .works-card-copy header { justify-content: flex-start; flex-wrap: wrap; gap: 12px; }
-.works-card-copy h2 { margin: 10px 0 8px; font-size: 1.4rem; }
+.works-card-copy h2 { margin: 8px 0 5px; font-size: 1.4rem; line-height: 1.35; }
 .works-directory a:hover h2, .works-directory a:focus-visible h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .works-card-copy > p { max-width: 680px; }
 .works-card-copy footer { margin-top: 18px; border: 0; padding-top: 0; }
@@ -4121,11 +4132,12 @@ body:has(.article-page) {
     .archive-year-group { padding: 24px 0; gap: 16px; }
     .archive-entries li { padding: 12px 0; }
     .tag-index-grid { grid-template-columns: 1fr; }
-    .topic-directory a { grid-template-columns: 28px minmax(0, 1fr) 40px 14px; gap: 12px; padding: 20px 0; min-height: 0; }
+    .topic-directory a { grid-template-columns: 20px minmax(0, 1fr) max-content 12px; gap: 9px; padding: 20px 0; min-height: 0; }
     .topic-directory h2 { font-size: 1.35rem; }
     .career-stage { padding: 28px 0; }
     .career-stage-head { padding-right: 0; }
-    .career-stage-index { margin-bottom: 12px; }
+    .career-stage-index { margin-bottom: 6px; }
+    .career-stage-head h2 { font-size: 1.35rem; }
     .career-articles li { padding: 14px 0; }
     .about-layout { grid-template-columns: 1fr; gap: 24px; padding: 24px 0 40px; }
     .about-journey li { padding-bottom: 0; }
@@ -4360,6 +4372,25 @@ time,
 .about-next > span {
     font-family: var(--font-sans);
     letter-spacing: 0;
+}
+
+// Editorial indexes share the reading face without inheriting long-form sizing.
+.home-directory .home-hero h1,
+.home-directory .home-section-head h2,
+.home-directory :is(.home-recent-list, .home-topic-list, .home-selected-grid) h3,
+.editorial-list :is(.list-title, .term-title, .archive-entries a, .tag-index-item strong),
+.career-page :is(.career-head h1, .topic-directory h2, .career-stage-head h2, .career-articles strong, .topic-related h2, .topic-related strong),
+.works-page :is(.works-head h1, .works-card-copy h2),
+.about-page :is(.post-title, .about-journey strong) {
+    font-family: var(--font-reading);
+}
+
+.home-directory :is(.home-hero-copy, .home-recent-list, .home-topic-list, .home-selected-grid) p,
+.career-page :is(.career-head h1 + p, .topic-directory p, .career-stage-head p, .topic-related h2 + p, .career-articles small),
+.works-page :is(.works-head > p, .works-card-copy > p) {
+    color: var(--reading-ink);
+    font-family: var(--font-reading);
+    line-height: 1.7;
 }
 
 @media (prefers-reduced-motion: reduce) {
