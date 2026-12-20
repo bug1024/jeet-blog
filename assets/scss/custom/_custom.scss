@@ -526,6 +526,15 @@ button:focus-visible {
 }
 
 /* Article detail — a steel-blue coordinate panel stands in for a generic cover. */
+body:has(.article-page) {
+    --article-serif: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+}
+
+:root:not([data-theme="dark"]) body:has(.article-page) {
+    --brand-paper: #fcfcfb;
+    --article-ink: #252525;
+}
+
 .article-page .main-inner {
     box-sizing: border-box;
     width: calc(100% - 64px);
@@ -587,12 +596,13 @@ button:focus-visible {
 
 .article-hero .post-title {
     max-width: 780px;
+    font-family: Baskerville, var(--article-serif);
     margin: 24px 0 0;
     text-align: left;
     font-size: clamp(2.8rem, 4.65vw, 4.35rem);
     font-weight: 600;
     line-height: 1.12;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.02em;
     text-wrap: balance;
 }
 
@@ -601,10 +611,11 @@ button:focus-visible {
     max-width: 37em;
     margin: 20px 0 0;
     color: var(--brand-copy);
-    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    font-size: var(--fs-lead);
+    font-family: var(--article-serif);
+    font-size: 1rem;
     font-weight: 400;
-    line-height: 1.9;
+    line-height: 1.7;
+    text-wrap: pretty;
     text-align: left;
 }
 
@@ -710,21 +721,41 @@ button:focus-visible {
     width: 100%;
     max-width: 860px;
     margin: 44px auto 0 !important;
-    line-height: 1.86;
+    color: var(--article-ink, var(--brand-copy));
+    font: 400 1.09375rem/1.85 var(--article-serif);
+}
+
+.article-body :is(p, ol, ul) {
+    line-height: inherit;
+}
+
+.article-body :is(p, li) {
+    letter-spacing: 0.015em;
+}
+
+.article-body :is(code, pre) {
+    letter-spacing: normal;
+}
+
+.article-body :is(h2, h3, h4) {
+    font-family: var(--article-serif);
+    font-weight: 600;
+    text-wrap: balance;
 }
 
 .article-body > p {
-    margin: 0.88em 0;
+    margin: 0.85em 0;
 }
 
 .article-body > h2 {
+    font-size: 1.625rem;
     margin: 3.15em 0 0.92em;
     line-height: 1.35;
 }
 
 .article-body > h3 {
     margin: 2.15em 0 0.62em;
-    font-size: 1.22rem;
+    font-size: 1.3125rem;
     line-height: 1.45;
 }
 
@@ -749,9 +780,18 @@ button:focus-visible {
 }
 
 .article-body blockquote {
-    margin: 1.45rem 0;
-    padding: 0.18rem 0 0.18rem 1.2rem;
-    border-left-color: var(--brand-steel);
+    margin: 1.2em 0;
+    padding: 0.1em 0 0.1em 1em;
+    border-left: 2px solid var(--brand-steel);
+    color: var(--brand-copy);
+}
+
+.article-body blockquote > p {
+    margin: 0;
+}
+
+.article-body blockquote > p + p {
+    margin-top: 0.4em;
 }
 
 .article-body code:not(pre code) {
@@ -2052,14 +2092,17 @@ button:focus-visible {
     }
 
     .article-body {
+        font-size: 1.0625rem;
         margin-top: 54px !important;
     }
 
     .article-body > h2 {
+        font-size: 1.4375rem;
         margin-top: 2.65em;
     }
 
     .article-body > h3 {
+        font-size: 1.1875rem;
         margin-top: 1.85em;
     }
 
